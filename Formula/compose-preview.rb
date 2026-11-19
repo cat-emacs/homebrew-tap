@@ -1,8 +1,8 @@
 class ComposePreview < Formula
   desc "Compose Preview rendering with the standalone layoutlib renderer"
   homepage "https://github.com/cat-emacs/compose-preview"
-  url "https://github.com/cat-emacs/compose-preview/releases/download/v0.1.8/compose-preview-0.1.8.tar.gz"
-  sha256 "a798d7ff77844e5bbbdd618b8f77a2cd940a9cc4a46f7a4274b8758ff35b6b02"
+  url "https://github.com/cat-emacs/compose-preview/releases/download/v0.1.9/compose-preview-0.1.9.tar.gz"
+  sha256 "3a0df6cfc753fa442f30be50d699e8124faa8e679fa8662bc5f49233317e4678"
   license "GPL-3.0-or-later"
 
   depends_on "openjdk"
