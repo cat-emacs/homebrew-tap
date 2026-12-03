@@ -34,3 +34,8 @@ Update URLs and SHA-256 values only after both upstream release checks pass.
 
 - [android-project](https://github.com/cat-emacs/android-project)
 - [compose-preview](https://github.com/cat-emacs/compose-preview)
+
+## telega-tdlib
+
+Prebuilt TDLib shared library. The commit and the archives come from
+https://github.com/cat-emacs/telega-tdlib. This tap only installs them.

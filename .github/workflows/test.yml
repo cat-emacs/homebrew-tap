@@ -15,9 +15,10 @@ jobs:
       - name: Install from checked out tap
         run: |
           brew tap --custom-remote cat-emacs/tap "$GITHUB_WORKSPACE"
-          brew install cat-emacs/tap/android-project cat-emacs/tap/compose-preview
+          brew install cat-emacs/tap/android-project cat-emacs/tap/compose-preview cat-emacs/tap/telega-tdlib
           brew test cat-emacs/tap/android-project
           brew test cat-emacs/tap/compose-preview
+          brew test cat-emacs/tap/telega-tdlib
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
