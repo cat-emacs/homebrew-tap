@@ -84,17 +84,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: Homebrew/actions/setup-homebrew@0fdc2c96a16d9f945f7e1577784302fd27a549a9
       - uses: actions/download-artifact@v4
         with:
           name: tap-update
-      - name: Overlay the formula
-        run: tar -xzf tap-update.tgz
-      - uses: Homebrew/actions/setup-homebrew@0fdc2c96a16d9f945f7e1577784302fd27a549a9
       - name: Install and test
         run: |
           set -euo pipefail
-          brew style Formula/telega-tdlib.rb
-          brew tap --custom-remote cat-emacs/tap "$GITHUB_WORKSPACE"
+          tar -xzf tap-update.tgz
+          brew tap cat-emacs/tap
+          cp Formula/telega-tdlib.rb "$(brew --repository cat-emacs/tap)/Formula/telega-tdlib.rb"
+          brew style cat-emacs/tap/telega-tdlib
           brew install --formula cat-emacs/tap/telega-tdlib
           brew test cat-emacs/tap/telega-tdlib
 
