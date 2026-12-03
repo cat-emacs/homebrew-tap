@@ -1,0 +1,120 @@
+name: Sync telega-tdlib
+on:
+  schedule:
+    # After the telega-tdlib release workflow. Also retries if that build overruns the hour.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: telega-tdlib-sync
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.sync.outputs.changed }}
+      tag: ${{ steps.sync.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: cat-emacs/telega-tdlib
+          path: .telega-tdlib
+      - name: Write the formula from the latest release
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_DIR: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          if ! tag=$(gh release view --repo cat-emacs/telega-tdlib --json tagName --jq .tagName); then
+            echo "no telega-tdlib release"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          body=$(gh release view "$tag" --repo cat-emacs/telega-tdlib --json body --jq .body)
+          commit=$(printf '%s\n' "$body" | sed -n 's/^commit: //p')
+          commit=${commit%%$'\n'*}
+          if [ -z "$commit" ]; then
+            echo "release ${tag} has no commit line" >&2
+            exit 1
+          fi
+          formula=Formula/telega-tdlib.rb
+          if [ -f "$formula" ] && grep -q "$commit" "$formula"; then
+            echo "formula already pins ${commit}"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          rest=${tag#v}
+          version=${rest%-*}
+          short=${rest##*-}
+          tmp=$(mktemp -d)
+          base="https://github.com/cat-emacs/telega-tdlib/releases/download/${tag}"
+          curl -fsSL -o "$tmp/macos.tar.gz" "${base}/telega-tdlib-${version}-${short}-macos-arm64.tar.gz"
+          curl -fsSL -o "$tmp/linux.tar.gz" "${base}/telega-tdlib-${version}-${short}-linux-x86_64.tar.gz"
+          export TDLIB_VERSION="$version"
+          export TDLIB_COMMIT="$commit"
+          MACOS_SHA=$(sha256sum "$tmp/macos.tar.gz" | awk '{print $1}')
+          LINUX_SHA=$(sha256sum "$tmp/linux.tar.gz" | awk '{print $1}')
+          export MACOS_SHA LINUX_SHA
+          .telega-tdlib/script/update-tap.sh
+          git add Formula/telega-tdlib.rb .github/workflows/test.yml README.md
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          tar -czf "$RUNNER_TEMP/tap-update.tgz" Formula/telega-tdlib.rb .github/workflows/test.yml README.md
+      - uses: actions/upload-artifact@v4
+        if: steps.sync.outputs.changed == 'true'
+        with:
+          name: tap-update
+          path: ${{ runner.temp }}/tap-update.tgz
+          if-no-files-found: error
+
+  test:
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tap-update
+      - name: Overlay the formula
+        run: tar -xzf tap-update.tgz
+      - uses: Homebrew/actions/setup-homebrew@0fdc2c96a16d9f945f7e1577784302fd27a549a9
+      - name: Install and test
+        run: |
+          set -euo pipefail
+          brew style Formula/telega-tdlib.rb
+          brew tap --custom-remote cat-emacs/tap "$GITHUB_WORKSPACE"
+          brew install --formula cat-emacs/tap/telega-tdlib
+          brew test cat-emacs/tap/telega-tdlib
+
+  push:
+    needs: [prepare, test]
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tap-update
+      - name: Commit the formula
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tar -xzf tap-update.tgz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/telega-tdlib.rb .github/workflows/test.yml README.md
+          git commit -m "chore(release): update telega-tdlib to ${TAG}"
+          git push
