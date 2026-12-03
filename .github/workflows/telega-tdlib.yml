@@ -92,8 +92,6 @@ jobs:
         run: |
           set -euo pipefail
           tar -xzf tap-update.tgz
-          brew tap cat-emacs/tap
-          cp Formula/telega-tdlib.rb "$(brew --repository cat-emacs/tap)/Formula/telega-tdlib.rb"
           brew style cat-emacs/tap/telega-tdlib
           brew install --formula cat-emacs/tap/telega-tdlib
           brew test cat-emacs/tap/telega-tdlib
